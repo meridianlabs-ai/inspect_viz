@@ -59,11 +59,12 @@ def options_context(**kwargs: Unpack[OptionsArgs]) -> Iterator[None]:
     Args:
         **kwargs: Options to override within the context.
     """
-    global options
-    options_backup = Options(**vars(options))
+    # restore in place: other modules hold a reference to this same object
+    options_backup = vars(options).copy()
     try:
         for k, v in kwargs.items():
             setattr(options, k, v)
         yield
     finally:
-        options = options_backup
+        vars(options).clear()
+        vars(options).update(options_backup)
