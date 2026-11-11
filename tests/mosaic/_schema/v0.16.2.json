@@ -62722,7 +62722,7 @@
     "Lead": {
       "additionalProperties": false,
       "properties": {
-        "lag": {
+        "lead": {
           "anyOf": [
             {
               "anyOf": [
@@ -62826,7 +62826,7 @@
         }
       },
       "required": [
-        "lag"
+        "lead"
       ],
       "type": "object"
     },
