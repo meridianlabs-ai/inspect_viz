@@ -191,12 +191,7 @@ export interface TableOptions extends InputOptions {
     row_height?: number;
     header_height?: number | 'auto';
     select?:
-        | 'hover'
-        | 'single_row'
-        | 'multiple_row'
-        | 'single_checkbox'
-        | 'multiple_checkbox'
-        | 'none';
+        'hover' | 'single_row' | 'multiple_row' | 'single_checkbox' | 'multiple_checkbox' | 'none';
     style?: TableStyle;
     auto_filling?: boolean;
 }
@@ -875,11 +870,7 @@ const formatterForType = (type: string, formatStr?: string) => {
 };
 
 type BaseFilter =
-    | TextFilterModel
-    | NumberFilterModel
-    | DateFilterModel
-    | IMultiFilterModel
-    | SetFilterModel;
+    TextFilterModel | NumberFilterModel | DateFilterModel | IMultiFilterModel | SetFilterModel;
 
 type SupportedFilter = BaseFilter | ICombinedSimpleModel<BaseFilter>;
 
