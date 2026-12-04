@@ -10,7 +10,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: meridianlabs-ai/actions/.github/workflows/release-please-python.yml@e702cf7ff758356c69904671719921fca1f3438c # main
+    uses: meridianlabs-ai/actions/.github/workflows/release-please-python.yml@0241c1ce7be79421dd70552278fe32e1dcc36b95 # main
     with:
       # Publishing (and the approval gate) is in publish.yaml, a separate
       # `on: release` run — so the approval ping is posted from there (where it
