@@ -61,7 +61,7 @@ pnpm typecheck
 pnpm format:check   # or `pnpm format` to apply formatting
 ```
 
-Every PR must state that you ran the tests that cover your change, including any opt-in suites (slow, API-key, Docker) that cover it, name them, and give their results. A PR without that statement is not ready for review.
+Every PR must state that you ran the tests and checks above that cover your change, name them, and give their results. There are no opt-in test suites: `make test` runs the whole Python suite. For a front-end change, also run `pnpm build`, which CI runs too. A PR without that statement is not ready for review.
 
 ## Commit messages and releases
 
