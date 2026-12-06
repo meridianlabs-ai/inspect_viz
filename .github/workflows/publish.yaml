@@ -21,7 +21,7 @@ jobs:
         if: ${{ github.event_name == 'release' }}
         runs-on: ubuntu-latest
         steps:
-            - uses: meridianlabs-ai/actions/slack-approval-ping@e702cf7ff758356c69904671719921fca1f3438c # main
+            - uses: meridianlabs-ai/actions/slack-approval-ping@0241c1ce7be79421dd70552278fe32e1dcc36b95 # main
               with:
                   webhook: ${{ secrets.SLACK_APPROVALS_WEBHOOK_URL }}
                   approvers: "dragonstyle jjallaire epatey"
@@ -37,7 +37,7 @@ jobs:
     build:
         permissions:
             contents: read
-        uses: meridianlabs-ai/actions/.github/workflows/build-python-dist.yml@e702cf7ff758356c69904671719921fca1f3438c # main
+        uses: meridianlabs-ai/actions/.github/workflows/build-python-dist.yml@0241c1ce7be79421dd70552278fe32e1dcc36b95 # main
         with:
             python-version: '3.11'
 
@@ -71,7 +71,7 @@ jobs:
             contents: read
             pages: write
             id-token: write
-        uses: meridianlabs-ai/actions/.github/workflows/publish-docs.yml@e702cf7ff758356c69904671719921fca1f3438c # main
+        uses: meridianlabs-ai/actions/.github/workflows/publish-docs.yml@0241c1ce7be79421dd70552278fe32e1dcc36b95 # main
         with:
             python-version: '3.11'
             extras: doc
