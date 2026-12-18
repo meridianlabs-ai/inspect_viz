@@ -10,11 +10,10 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: meridianlabs-ai/actions/.github/workflows/release-please-python.yml@0241c1ce7be79421dd70552278fe32e1dcc36b95 # main
+    uses: meridianlabs-ai/actions/.github/workflows/release-please-python.yml@e7aaa5e159df5bc5a4841c9bbe976e448068d8d1 # main
     with:
-      # Publishing (and the approval gate) is in publish.yaml, a separate
-      # `on: release` run — so the approval ping is posted from there (where it
-      # can deep-link to the paused run), not from this workflow.
+      # The notify-approval job below posts the ping, so a Slack failure here
+      # can't stop the release that this job has just created.
       approval-ping: false
     # Only the secrets the reusable workflow uses, not `secrets: inherit`, so
     # the other repository and organization secrets stay out of it.
@@ -23,3 +22,114 @@ jobs:
     secrets:
       RELEASE_PLEASE_APP_ID: ${{ secrets.RELEASE_PLEASE_APP_ID }}
       RELEASE_PLEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}
+
+  # The build checks out this run's commit. Release Please can release an
+  # earlier merge in a later run (a push or dispatch after a failed run); the
+  # build would then package the wrong commit. This job stops the release
+  # before the build unless the release tag names this run's commit. If the
+  # tag names another commit, nothing is built or published: after
+  # verification and approval, a PyPI maintainer builds that tag and uploads
+  # it outside Actions.
+  release-commit:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Require the release tag to name this run's commit
+        # An explicit bash shell adds pipefail.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+          RUN_SHA: ${{ github.sha }}
+        run: |
+          # The shared workflow accepts only plain release tags; check again,
+          # since the tag goes into the API path unencoded.
+          if ! [[ "$TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The release tag is not a plain release tag."
+            exit 1
+          fi
+          if ! tagged="$(gh api "repos/$REPO/commits/refs/tags/$TAG" --jq .sha)"; then
+            echo "::error::Could not look up the commit of the tag $TAG. If GitHub's API failed, choose Re-run failed jobs in this Release run."
+            exit 1
+          fi
+          if [ "$tagged" != "$RUN_SHA" ]; then
+            echo "::error::The tag $TAG names $tagged, not this run's commit $RUN_SHA. Nothing was built or published. After verification and approval, a PyPI maintainer can build $TAG and upload it outside Actions."
+            exit 1
+          fi
+
+  # Post the "awaiting approval" Slack ping. It runs apart from the build, so a
+  # Slack failure doesn't stop the publish, and it links to this run, whose
+  # publish job waits on the pypi environment.
+  notify-approval:
+    needs: [release-please, release-commit]
+    if: ${{ needs.release-please.outputs.release_created }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: meridianlabs-ai/actions/slack-approval-ping@0241c1ce7be79421dd70552278fe32e1dcc36b95 # main
+        with:
+          webhook: ${{ secrets.SLACK_APPROVALS_WEBHOOK_URL }}
+          approvers: "dragonstyle jjallaire epatey"
+          message: ":rocket: *${{ github.repository }}* ${{ needs.release-please.outputs.tag_name }} — PyPI publish is *awaiting approval*."
+          run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+  # The build runs in the shared workflow, in a job with no publishing
+  # credential. It needs the release-please tag, or hatch-vcs builds a dev
+  # version. It uses the hashed scripts/build-dist/requirements.txt, which
+  # Dependabot updates. To update the file by hand, run in scripts/build-dist:
+  #   uv pip compile --no-config --generate-hashes --python-version 3.11 \
+  #     --python-platform x86_64-unknown-linux-gnu --exclude-newer "7 days" \
+  #     --only-binary :all: --upgrade requirements.in -o requirements.txt
+  build:
+    needs: [release-please, release-commit]
+    if: ${{ needs.release-please.outputs.release_created }}
+    permissions:
+      contents: read
+    uses: meridianlabs-ai/actions/.github/workflows/build-python-dist.yml@0241c1ce7be79421dd70552278fe32e1dcc36b95 # main
+    with:
+      python-version: '3.11'
+
+  # Publish stays in this workflow: PyPI trusted publishing can't run from a
+  # cross-repo reusable workflow, and the trusted publisher names this file.
+  publish:
+    needs: [release-please, build]
+    if: ${{ needs.release-please.outputs.release_created }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      id-token: write # Required for OIDC/trusted publishing
+    environment:
+      name: pypi
+      url: https://pypi.org/p/inspect_viz
+
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          path: dist/
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  # Deploy the docs site for this release once the package is on PyPI. The
+  # run's ref is a branch (main, or a maintenance branch for a hotfix
+  # dispatch), so the shared workflow renders the tag passed here. The
+  # github-pages environment must allow that branch.
+  docs:
+    needs: [release-please, publish]
+    if: ${{ needs.release-please.outputs.release_created }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: meridianlabs-ai/actions/.github/workflows/publish-docs.yml@0241c1ce7be79421dd70552278fe32e1dcc36b95 # main
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}
+      python-version: '3.11'
+      extras: doc
