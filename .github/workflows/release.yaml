@@ -26,9 +26,10 @@ jobs:
   # The build checks out this run's commit. Release Please can release an
   # earlier merge in a later run (a push or dispatch after a failed run); the
   # build would then package the wrong commit. This job stops the release
-  # before the build unless the release tag names this run's commit. If it
-  # fails, nothing is built or published: a PyPI maintainer builds that tag
-  # and uploads it by hand.
+  # before the build unless the release tag names this run's commit. If the
+  # tag names another commit, nothing is built or published: after
+  # verification and approval, a PyPI maintainer builds that tag and uploads
+  # it outside Actions.
   release-commit:
     needs: release-please
     if: ${{ needs.release-please.outputs.release_created }}
@@ -53,11 +54,11 @@ jobs:
             exit 1
           fi
           if ! tagged="$(gh api "repos/$REPO/commits/refs/tags/$TAG" --jq .sha)"; then
-            echo "::error::Could not look up the commit of the tag $TAG; re-run if GitHub's API failed."
+            echo "::error::Could not look up the commit of the tag $TAG. If GitHub's API failed, choose Re-run failed jobs in this Release run."
             exit 1
           fi
           if [ "$tagged" != "$RUN_SHA" ]; then
-            echo "::error::The tag $TAG names $tagged, not this run's commit $RUN_SHA. Nothing was built or published; a PyPI maintainer must build $TAG and upload it by hand."
+            echo "::error::The tag $TAG names $tagged, not this run's commit $RUN_SHA. Nothing was built or published. After verification and approval, a PyPI maintainer can build $TAG and upload it outside Actions."
             exit 1
           fi
 
