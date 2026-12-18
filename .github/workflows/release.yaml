@@ -46,12 +46,13 @@ jobs:
           TAG: ${{ needs.release-please.outputs.tag_name }}
           RUN_SHA: ${{ github.sha }}
         run: |
-          if [ -z "$TAG" ]; then
-            echo "::error::The release has no tag."
+          # The shared workflow accepts only plain release tags; check again,
+          # since the tag goes into the API path unencoded.
+          if ! [[ "$TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The release tag is not a plain release tag."
             exit 1
           fi
-          encoded="$(jq -rn --arg t "$TAG" '$t | @uri')"
-          if ! tagged="$(gh api "repos/$REPO/commits/refs/tags/$encoded" --jq .sha)"; then
+          if ! tagged="$(gh api "repos/$REPO/commits/refs/tags/$TAG" --jq .sha)"; then
             echo "::error::Could not look up the commit of the tag $TAG; re-run if GitHub's API failed."
             exit 1
           fi

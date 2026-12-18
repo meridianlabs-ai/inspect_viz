@@ -7,11 +7,12 @@ publish. The build packages the run's commit, so it waits for a job that
 requires the release tag to name that commit.
 """
 
-import os
 import pathlib
 import re
+import shutil
 import stat
 import subprocess
+import sys
 from typing import Any
 
 import pytest
@@ -70,9 +71,14 @@ def test_publishing_jobs_includes_inherited_permissions() -> None:
             },
             "scalar.yaml": {"permissions": "write-all", "jobs": {"run": {}}},
             "read.yaml": {"permissions": "read-all", "jobs": {"run": {}}},
+            "env.yaml": {"jobs": {"run": {"environment": "pypi"}}},
+            "empty.yaml": {
+                "permissions": {"id-token": "write"},
+                "jobs": {"run": {"permissions": {}}},
+            },
         }
     )
-    assert found == {"inherits.yaml:call", "scalar.yaml:run"}
+    assert found == {"inherits.yaml:call", "scalar.yaml:run", "env.yaml:run"}
 
 
 def test_no_workflow_runs_on_release_events() -> None:
@@ -115,44 +121,61 @@ def test_slack_ping_runs_outside_release_please() -> None:
             assert "notify-approval" not in needs(job), name
 
 
+BASH = shutil.which("bash")
+TAG_LOOKUP = ["api", "repos/owner/repo/commits/refs/tags/0.4.4", "--jq", ".sha"]
+
+
 def run_release_commit_check(
     tmp_path: pathlib.Path, tag: str, tagged: str | None
 ) -> subprocess.CompletedProcess[str]:
-    """Run the release-commit step with a fake gh that resolves tags to `tagged`."""
+    """Run the release-commit step with a fake gh that resolves the tag to `tagged`.
+
+    PATH holds only the fake gh, so the step can use nothing but bash builtins
+    and gh, as on the runner.
+    """
     [step] = workflows()["release.yaml"]["jobs"]["release-commit"]["steps"]
+    assert step["shell"] == "bash"
     assert step["env"]["TAG"] == TAG_NAME
     assert step["env"]["RUN_SHA"] == "${{ github.sha }}"
     gh = tmp_path / "gh"
     gh.write_text(
-        "#!/bin/sh\n" + ("exit 1\n" if tagged is None else f"echo {tagged}\n")
+        f"#!{sys.executable}\n"
+        "import sys\n"
+        f"if sys.argv[1:] != {TAG_LOOKUP!r}:\n"
+        "    sys.exit(f'unexpected gh call: {sys.argv[1:]}')\n"
+        + ("sys.exit(1)\n" if tagged is None else f"print({tagged!r})\n")
     )
     gh.chmod(gh.stat().st_mode | stat.S_IEXEC)
-    env = {
-        "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
-        "REPO": "owner/repo",
-        "TAG": tag,
-        "RUN_SHA": RUN_SHA,
-    }
+    env = {"PATH": str(tmp_path), "REPO": "owner/repo", "TAG": tag, "RUN_SHA": RUN_SHA}
+    assert BASH is not None
     return subprocess.run(
-        ["bash", "-e", "-o", "pipefail", "-c", step["run"]],
+        [BASH, "-e", "-o", "pipefail", "-c", step["run"]],
         env=env,
         capture_output=True,
         text=True,
     )
 
 
+@pytest.mark.skipif(BASH is None, reason="the release-commit step runs in bash")
 @pytest.mark.parametrize(
-    ("tag", "tagged", "passes"),
+    ("tag", "tagged", "error"),
     [
-        ("0.4.4", RUN_SHA, True),
-        ("0.4.4", "b" * 40, False),
-        ("", RUN_SHA, False),
-        ("0.4.4", None, False),
+        ("0.4.4", RUN_SHA, None),
+        ("0.4.4", "b" * 40, "names " + "b" * 40 + ", not this run's commit"),
+        ("", RUN_SHA, "is not a plain release tag"),
+        ("../../heads/main", RUN_SHA, "is not a plain release tag"),
+        ("0.4.4", None, "Could not look up the commit of the tag 0.4.4"),
     ],
-    ids=["tag-on-run-commit", "tag-elsewhere", "no-tag", "lookup-failed"],
+    ids=["tag-on-run-commit", "tag-elsewhere", "no-tag", "not-a-tag", "lookup-failed"],
 )
 def test_release_commit_check(
-    tmp_path: pathlib.Path, tag: str, tagged: str | None, passes: bool
+    tmp_path: pathlib.Path, tag: str, tagged: str | None, error: str | None
 ) -> None:
     result = run_release_commit_check(tmp_path, tag, tagged)
-    assert (result.returncode == 0) == passes, result.stdout + result.stderr
+    output = result.stdout + result.stderr
+    assert "unexpected gh call" not in output, output
+    if error is None:
+        assert result.returncode == 0, output
+    else:
+        assert result.returncode == 1, output
+        assert "::error::" in result.stdout and error in result.stdout, output
