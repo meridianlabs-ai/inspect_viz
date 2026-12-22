@@ -2376,9 +2376,6 @@ var readTextOptions = (svgEl) => {
   return textOptions;
 };
 
-// js/plot/ticks.ts
-import * as d3TimeFormat2 from "https://cdn.jsdelivr.net/npm/d3-time-format@4.1.0/+esm";
-
 // js/util/spec.ts
 function visitPlot(obj, fn) {
   if (Array.isArray(obj)) {
@@ -2392,7 +2389,24 @@ function visitPlot(obj, fn) {
   }
 }
 
+// js/plot/expressions.ts
+var applyAggExpressions = (spec) => {
+  visitPlot(spec, (plot) => {
+    if ("plot" in plot && Array.isArray(plot.plot)) {
+      for (const mark of plot.plot) {
+        for (const [channel, value] of Object.entries(mark)) {
+          if (typeof value?.agg === "string") {
+            const { agg, ...options } = value;
+            mark[channel] = { sql: agg, ...options };
+          }
+        }
+      }
+    }
+  });
+};
+
 // js/plot/ticks.ts
+import * as d3TimeFormat2 from "https://cdn.jsdelivr.net/npm/d3-time-format@4.1.0/+esm";
 var applyTickFormatting = (spec) => {
   visitPlot(spec, (plot) => {
     if ("xTickFormat" in plot) {
@@ -2798,6 +2812,7 @@ async function render({ model, el }) {
   const plotDefaultsAst = parseSpec(plotDefaultsSpec);
   const ctx = await vizContext(plotDefaultsAst.plotDefaults);
   applyTickFormatting(spec);
+  applyAggExpressions(spec);
   const tables = model.get("tables") || {};
   try {
     await syncTables(ctx, tables);
