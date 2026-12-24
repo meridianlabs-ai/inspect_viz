@@ -44,13 +44,14 @@ scores_by_factor(evals, "task_arg_hint", ("No hint", "Hint"))
 
 1. Set the global `options.output_format` option to render all plots in a notebook or Quarto document as static PNG images.
 
-You can also do this for a single plot or set of plots using `options_context()`:
+You can also do this for a single plot or set of plots using `options_context()`. The output format is applied when a plot is displayed, so display the plots inside the block:
 
 ```python
+from IPython.display import display
 from inspect_viz import options_context
 
 with options_context(output_format="png"):
-    # plot code here
+    display(scores_by_factor(evals, "task_arg_hint", ("No hint", "Hint")))
 ```
 
 Note that when rendering a PDF document with Quarto, the output format is automatically set to "png" (as PDFs can't ever include interactive JavaScript content).
