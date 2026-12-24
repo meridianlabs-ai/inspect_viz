@@ -116,13 +116,16 @@ def scores_radar_by_task_df(
             values, task_data["model"], normalization, domain
         )
 
+    # use one task order for every model so each task stays on the same axis
+    task_names = data["task_name"].unique()
+
     all_rows = []
     for model in data["model"].unique():
         model_data = data[data["model"] == model]
 
         model_row = create_empty_radar_chart_row()
 
-        for task_name in model_data["task_name"].unique():
+        for task_name in task_names:
             task_data = model_data[model_data["task_name"] == task_name]
 
             metric_name = task_data["score_headline_metric"].item()

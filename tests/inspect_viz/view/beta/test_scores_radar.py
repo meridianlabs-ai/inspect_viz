@@ -128,6 +128,27 @@ def test_scores_radar_by_task_df_normalization(
     _assert_df_equal(result, expected)
 
 
+def test_scores_radar_by_task_df_task_order_differs_between_models() -> None:
+    """Each task is placed on the same axis for every model, whatever the row order."""
+    df = pd.DataFrame(
+        {
+            "model": ["model1", "model1", "model1", "model2", "model2", "model2"],
+            "task_id": ["1", "2", "3", "4", "5", "6"],
+            "task_name": ["task1", "task2", "task3", "task3", "task1", "task2"],
+            "score_headline_name": ["myscorer"] * 6,
+            "score_headline_metric": ["metric"] * 6,
+            "score_headline_value": [0.9, 0.5, 0.1, 0.1, 0.9, 0.5],
+        }
+    )
+    result = scores_radar_by_task_df(df)
+
+    model1 = result[result["model"] == "model1"].reset_index(drop=True)
+    model2 = result[result["model"] == "model2"].reset_index(drop=True)
+    assert model1["task_name"].tolist() == model2["task_name"].tolist()
+    pd.testing.assert_series_equal(model1["x"], model2["x"])
+    pd.testing.assert_series_equal(model1["y"], model2["y"])
+
+
 def _create_expected_df(
     scaled_values: list[float],
     x_values: list[float],
