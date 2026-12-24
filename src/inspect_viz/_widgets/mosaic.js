@@ -2395,7 +2395,7 @@ var applyAggExpressions = (spec) => {
     if ("plot" in plot && Array.isArray(plot.plot)) {
       for (const mark of plot.plot) {
         for (const [channel, value] of Object.entries(mark)) {
-          if (typeof value?.agg === "string") {
+          if (channel !== "channels" && typeof value?.agg === "string") {
             const { agg, ...options } = value;
             mark[channel] = { sql: agg, ...options };
           }
