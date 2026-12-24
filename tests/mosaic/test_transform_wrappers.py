@@ -239,6 +239,9 @@ def test_lead_wrapper() -> None:
         Lead,
         exclude_none=False,
     )
+    transform = tx.lead(col="foo", offset=2, default="bar")
+    assert transform["lead"] == ["foo", 2, "bar"]
+    assert "lag" not in transform
 
 
 def test_first_value_wrapper() -> None:

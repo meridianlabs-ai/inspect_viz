@@ -125,7 +125,7 @@ def lead(
         default: Default value if thre is no such row.
         **options: Window transform options.
     """
-    config: dict[str, Any] = dict(lag=[col, offset, default]) | options
+    config: dict[str, Any] = dict(lead=[col, offset, default]) | options
     return Transform(config)
 
 
