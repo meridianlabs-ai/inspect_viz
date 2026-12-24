@@ -452,7 +452,7 @@ var Slider = class extends Input {
       container.innerText = label;
       this.element.appendChild(container);
     }
-    let { value, width, min: min3, max: max3 } = options_;
+    let { value, width, min: min3, max: max4 } = options_;
     this.slider_ = document.createElement("div");
     this.slider_.classList.add("noUi-round");
     this.slider_.setAttribute("id", id);
@@ -490,9 +490,9 @@ var Slider = class extends Input {
     }
     if (!options_.from) {
       min3 = min3 ?? (Array.isArray(value) ? value[0] : value ?? 0);
-      max3 = max3 ?? (Array.isArray(value) ? value[1] : value ?? 0);
+      max4 = max4 ?? (Array.isArray(value) ? value[1] : value ?? 0);
       const start = value ?? (options_.select === "interval" ? [0, 0] : 0);
-      this.updateSlider(min3, max3, start);
+      this.updateSlider(min3, max4, start);
       this.sliderApi_.on("update", () => {
         this.updateCurrentValue();
         this.publish(this.sliderValue);
@@ -538,32 +538,32 @@ var Slider = class extends Input {
   queryResult(data) {
     const { min: dataMin, max: dataMax } = Array.from(data)[0];
     const min3 = this.options_.min ?? dataMin;
-    const max3 = this.options_.max ?? dataMax;
+    const max4 = this.options_.max ?? dataMax;
     let start = this.sliderValue;
     if (!this.firstQuery_) {
       this.firstQuery_ = true;
       if (this.options_.value === void 0) {
-        start = this.options_.select === "interval" ? [min3, max3] : max3;
+        start = this.options_.select === "interval" ? [min3, max4] : max4;
       } else {
         start = this.options_.value;
       }
-      this.updateSlider(min3, max3, start);
+      this.updateSlider(min3, max4, start);
       this.sliderApi_.on("update", () => {
         this.updateCurrentValue();
         this.publish(this.sliderValue);
       });
     } else {
-      this.updateSlider(min3, max3, start);
+      this.updateSlider(min3, max4, start);
     }
     return this;
   }
-  updateSlider(min3, max3, start) {
-    const step = this.options_.step ?? (min3 >= 5 || max3 >= 5 ? 1 : void 0);
+  updateSlider(min3, max4, start) {
+    const step = this.options_.step ?? (min3 >= 5 || max4 >= 5 ? 1 : void 0);
     this.sliderApi_.updateOptions(
       {
         range: {
           min: min3,
-          max: max3
+          max: max4
         },
         step,
         start
@@ -1466,6 +1466,65 @@ var INPUTS = {
   table: (options) => input(Table, options)
 };
 
+// js/plot/highlight.ts
+import { Highlight } from "https://cdn.jsdelivr.net/npm/@uwdata/mosaic-plot@0.16.2/+esm";
+import {
+  and as and2,
+  isAggregateExpression,
+  max as max3
+} from "https://cdn.jsdelivr.net/npm/@uwdata/mosaic-sql@0.16.2/+esm";
+var HighlightInteractor = class extends Highlight {
+  async update() {
+    const { svg, nodes, channels, values, mark, selection } = this;
+    if (!svg || !nodes || !values) return;
+    const test = await predicateFunction(mark, selection);
+    for (let i = 0; i < nodes.length; ++i) {
+      const node = nodes[i];
+      const base = values[i];
+      const selected = test(getDatum(node));
+      for (let j = 0; j < channels.length; ++j) {
+        const [attr, value] = channels[j];
+        node.setAttribute(attr, String(selected ? base[j] : value));
+      }
+    }
+  }
+};
+function getDatum(node) {
+  let el = node;
+  if (el.tagName === "a" && el.children[0]) {
+    el = el.children[0];
+  }
+  const data = el.__data__;
+  return Array.isArray(data) ? data[0] : data;
+}
+async function predicateFunction(mark, selection) {
+  const predicate = selection?.predicate(mark);
+  if (!predicate || predicate.length === 0) {
+    return () => true;
+  }
+  const filter = mark.filterBy?.predicate(mark, true);
+  const query = mark.query(filter);
+  (query.queries || [query]).forEach((q) => {
+    const aggregate = { __: max3(and2(predicate)) };
+    if (q._groupby.length) {
+      q.select(aggregate);
+    } else if (q._select.some((c) => isAggregateExpression(c.expr))) {
+      q.setSelect(aggregate);
+    } else {
+      q.setSelect({ __: and2(predicate) });
+    }
+  });
+  const data = await mark.coordinator.query(query);
+  const values = data.getChild?.("__");
+  return !(data.numRows || data.length) ? () => false : values ? (i) => Boolean(values.at(i)) : (i) => Boolean(data[i].__);
+}
+function highlight({ by, ...channels }) {
+  return (plot) => {
+    const mark = plot.marks[plot.marks.length - 1];
+    plot.addInteractor(new HighlightInteractor(mark, { selection: by, channels }));
+  };
+}
+
 // js/context/duckdb.ts
 import {
   getJsDelivrBundles,
@@ -1739,7 +1798,7 @@ var VizContext = class extends InstantiateContext {
   constructor(conn_, plotDefaults) {
     super({ plotDefaults });
     this.conn_ = conn_;
-    this.api = { ...this.api, ...INPUTS };
+    this.api = { ...this.api, ...INPUTS, highlight };
     this.coordinator.databaseConnector(wasmConnector({ connection: this.conn_ }));
   }
   tables_ = /* @__PURE__ */ new Set();
