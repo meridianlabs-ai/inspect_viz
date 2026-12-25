@@ -25,6 +25,8 @@ def highlight(
     """Highlight individual visualized data points based on a `Selection`.
 
     Selected values keep their normal appearance. Unselected values are deemphasized.
+    A mark that aggregates its data is highlighted if any of the rows it summarizes
+    matches the selection.
 
     Args:
        by: The input selection. Unselected marks are deemphasized.
