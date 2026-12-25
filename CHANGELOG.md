@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.4](https://github.com/meridianlabs-ai/inspect_viz/compare/0.4.3...0.4.4) (2026-12-25)
+
+
+### Bug Fixes
+
+* make transform.lead() emit a lead transform instead of lag ([#119](https://github.com/meridianlabs-ai/inspect_viz/issues/119)) ([ac17c1a](https://github.com/meridianlabs-ai/inspect_viz/commit/ac17c1acb50d1f3a23e0cfe97b4ebce81ec35865))
+* place each task on the same radar axis for every model ([#120](https://github.com/meridianlabs-ai/inspect_viz/issues/120)) ([3f4d811](https://github.com/meridianlabs-ai/inspect_viz/commit/3f4d811ee9153c473b47cf17076c65a5e99af82f))
+* restore options when options_context() exits ([#118](https://github.com/meridianlabs-ai/inspect_viz/issues/118)) ([205f000](https://github.com/meridianlabs-ai/inspect_viz/commit/205f000e7f595cce19cdb0605db3626f28f90011))
+
 ## [0.4.3](https://github.com/meridianlabs-ai/inspect_viz/compare/0.4.2...0.4.3) (2026-12-01)
 
 
