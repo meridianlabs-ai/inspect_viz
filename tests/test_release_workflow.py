@@ -3,24 +3,23 @@
 The shared release-please-python.yml reports `release_created` and `tag_name`
 only for a release it has checked. Build, publish and docs run in the same
 run as that job and are gated on its outputs, so no other release starts a
-publish. The build packages the run's commit, so it waits for a job that
-requires the release tag to name that commit.
+publish. Build and docs get the tag, so they use the release's commit rather
+than the run's.
 """
 
 import pathlib
 import re
-import shutil
-import subprocess
 from typing import Any
 
-import pytest
 import yaml
 
 WORKFLOWS = pathlib.Path(__file__).parents[1] / ".github" / "workflows"
-RELEASE_PLEASE = "meridianlabs-ai/actions/.github/workflows/release-please-python.yml@"
-RELEASE_CREATED = "${{ needs.release-please.outputs.release_created }}"
+SHARED = "meridianlabs-ai/actions/.github/workflows/"
+CHECKED_RELEASE = (
+    "${{ needs.release-please.outputs.release_created "
+    "&& needs.release-please.outputs.tag_name != '' }}"
+)
 TAG_NAME = "${{ needs.release-please.outputs.tag_name }}"
-RUN_SHA = "a" * 40
 
 
 def workflows() -> dict[str, dict[Any, Any]]:
@@ -89,111 +88,36 @@ def test_no_workflow_runs_on_release_events() -> None:
 
 
 def test_publishing_jobs_are_gated_on_the_checked_release() -> None:
-    release = workflows()["release.yaml"]
-    jobs = release["jobs"]
-    uses = jobs["release-please"]["uses"]
-    assert uses.startswith(RELEASE_PLEASE), uses
-    assert re.fullmatch(r"[0-9a-f]{40}", uses.split("@")[1].split()[0])
-
     # Every job that can publish anywhere, in any workflow, is one of these.
     publishing = publishing_jobs(workflows())
     assert publishing == {"release.yaml:publish", "release.yaml:docs"}, publishing
 
-    for name in ("release-commit", "notify-approval", "build", "publish", "docs"):
-        job = jobs[name]
-        assert "release-please" in needs(job), name
-        assert job["if"] == RELEASE_CREATED, name
-    assert "release-commit" in needs(jobs["build"])
+    jobs = workflows()["release.yaml"]["jobs"]
+    for name in ("build", "publish", "docs"):
+        assert "release-please" in needs(jobs[name]), name
+        assert jobs[name]["if"] == CHECKED_RELEASE, name
     assert "build" in needs(jobs["publish"])
     assert "publish" in needs(jobs["docs"])
     assert jobs["publish"]["environment"]["name"] == "pypi"
+
+
+def test_build_and_docs_use_the_release_tag() -> None:
+    jobs = workflows()["release.yaml"]["jobs"]
+    assert jobs["build"]["with"]["tag"] == TAG_NAME
     assert jobs["docs"]["with"]["tag"] == TAG_NAME
 
 
-def test_slack_ping_runs_outside_release_please() -> None:
+def test_shared_release_workflows_have_one_pin() -> None:
+    # Their release checks work together, so the pins move together.
     jobs = workflows()["release.yaml"]["jobs"]
-    assert jobs["release-please"]["with"]["approval-ping"] is False
-    assert "SLACK_APPROVALS_WEBHOOK_URL" not in jobs["release-please"]["secrets"]
-    for name, job in jobs.items():
-        if name != "notify-approval":
-            assert "notify-approval" not in needs(job), name
-
-
-BASH = shutil.which("bash")
-
-
-def run_release_commit_check(
-    tmp_path: pathlib.Path, tag: str, tagged: str | None
-) -> subprocess.CompletedProcess[str]:
-    """Run the release-commit step with a fake gh that resolves the tag to `tagged`.
-
-    The fake is a bash function that accepts only the lookup of `tag`. PATH
-    holds only an empty directory, so the step can use nothing but bash
-    builtins and gh, as on the runner.
-    """
-    [step] = workflows()["release.yaml"]["jobs"]["release-commit"]["steps"]
-    assert step["shell"] == "bash"
-    assert step["env"]["TAG"] == TAG_NAME
-    assert step["env"]["RUN_SHA"] == "${{ github.sha }}"
-    lookup = f"api repos/owner/repo/commits/refs/tags/{tag} --jq .sha"
-    answer = "return 1" if tagged is None else f"echo {tagged}"
-    fake_gh = (
-        "gh() {\n"
-        f'  if [ "$*" != "{lookup}" ]; then\n'
-        '    echo "unexpected gh call: $*" >&2; return 99\n'
-        "  fi\n"
-        f"  {answer}\n"
-        "}\n"
-    )
-    env = {"PATH": str(tmp_path), "REPO": "owner/repo", "TAG": tag, "RUN_SHA": RUN_SHA}
-    assert BASH is not None
-    return subprocess.run(
-        [BASH, "-e", "-o", "pipefail", "-c", fake_gh + step["run"]],
-        env=env,
-        capture_output=True,
-        text=True,
-    )
-
-
-@pytest.mark.skipif(BASH is None, reason="the release-commit step runs in bash")
-@pytest.mark.parametrize(
-    ("tag", "tagged", "error"),
-    [
-        ("0.4.4", RUN_SHA, None),
-        ("v0.4.1", RUN_SHA, None),
-        (
-            "0.4.4",
-            "b" * 40,
-            "names " + "b" * 40 + ", not this run's commit "
-            f"{RUN_SHA}. Nothing was built or published. After verification and "
-            "approval, a PyPI maintainer can build 0.4.4",
-        ),
-        ("", RUN_SHA, "is not a plain release tag"),
-        ("../../heads/main", RUN_SHA, "is not a plain release tag"),
-        (
-            "0.4.4",
-            None,
-            "Could not look up the commit of the tag 0.4.4. If GitHub's API "
-            "failed, choose Re-run failed jobs in this Release run.",
-        ),
-    ],
-    ids=[
-        "tag-on-run-commit",
-        "v-tag-on-run-commit",
-        "tag-elsewhere",
-        "no-tag",
-        "not-a-tag",
-        "lookup-failed",
-    ],
-)
-def test_release_commit_check(
-    tmp_path: pathlib.Path, tag: str, tagged: str | None, error: str | None
-) -> None:
-    result = run_release_commit_check(tmp_path, tag, tagged)
-    output = result.stdout + result.stderr
-    assert "unexpected gh call" not in output, output
-    if error is None:
-        assert result.returncode == 0, output
-    else:
-        assert result.returncode == 1, output
-        assert "::error::" in result.stdout and error in result.stdout, output
+    pins = set()
+    for name, workflow in (
+        ("release-please", "release-please-python.yml"),
+        ("build", "build-python-dist.yml"),
+        ("docs", "publish-docs.yml"),
+    ):
+        path, _, pin = jobs[name]["uses"].partition("@")
+        assert path == SHARED + workflow, name
+        assert re.fullmatch(r"[0-9a-f]{40}", pin), name
+        pins.add(pin)
+    assert len(pins) == 1, pins
