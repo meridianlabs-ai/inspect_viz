@@ -1528,7 +1528,7 @@ class Lead(BaseModel):
         extra="forbid",
         populate_by_name=True,
     )
-    lag: str | float_aliased | bool | list[str | float_aliased | bool] = Field(
+    lead: str | float_aliased | bool | list[str | float_aliased | bool] = Field(
         ...,
         description="Compute leading values in a column. Returns the value at the row that is `offset` (second argument, default `1`) rows after the current row within the window frame. If there is no such row, instead return `default` (third argument, default `null`). Both offset and default are evaluated with respect to the current row.",
     )

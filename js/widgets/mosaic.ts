@@ -17,6 +17,7 @@ import { isNotebook } from '../util/platform';
 import { TableOptions } from '../inputs/table';
 import { replaceTooltipImpl as installPlotTooltips } from '../plot/tooltips';
 import { installTextCollisionHandler } from '../plot/text-collision';
+import { applyAggExpressions } from '../plot/expressions';
 import { applyTickFormatting } from '../plot/ticks';
 import { installLegendHandler, legendPaddingRegion } from '../plot/legend';
 
@@ -38,6 +39,9 @@ async function render({ model, el }: RenderProps<MosaicProps>) {
 
     // handle tick formatting
     applyTickFormatting(spec);
+
+    // handle aggregate expressions
+    applyAggExpressions(spec);
 
     // insert/wait for tables to be ready
     const tables: Record<string, DataView | string> = model.get('tables') || {};
