@@ -33,6 +33,10 @@ def scores_by_limit_df(
 ) -> pd.DataFrame:
     """Prepares a dataframe for plotting success rate as a function of a resource limit (time, tokens).
 
+    Token limits count the tokens recorded for the evaluated model. A sample with no
+    recorded usage for that model counts as 0 tokens and is under every limit, also
+    when the model was called but the provider reported no token counts.
+
     Args:
        df: A dataframe containing sample summaries and eval information.
        score: Name of field containing the score (0 = fail, 1 = success).
