@@ -283,7 +283,7 @@ def test_publish_jobs_only_upload_the_shared_build() -> None:
         or job["steps"][0].get("with") != DOWNLOAD_INPUTS
     ]
     assert unlinked == [], f"download only the shared build artifact in {unlinked}"
-    build = yaml.safe_load((WORKFLOWS / "publish.yaml").read_text())["jobs"]["build"]
+    build = yaml.safe_load((WORKFLOWS / "release.yaml").read_text())["jobs"]["build"]
     assert build["uses"].startswith(SHARED_BUILD), build["uses"]
     ref = build["uses"].split("@")[1].split()[0]
     assert re.fullmatch(r"[0-9a-f]{40}", ref), "pin a 40-character SHA"
