@@ -73,7 +73,7 @@ def scores_by_limit_df(
     if limit == "total_tokens":
         df["total_tokens"] = df.apply(
             lambda x: (
-                json.loads(x["model_usage"]).get(x["model"], {}).get("total_tokens", {})
+                json.loads(x["model_usage"]).get(x["model"], {}).get("total_tokens", 0)
                 if pd.notnull(x["model_usage"])
                 else None
             ),
@@ -88,10 +88,14 @@ def scores_by_limit_df(
     # (if there are 2 or more orders of magnitude, use log spacing)
     max_tokens = df[limit].max()
     min_tokens = df[limit].min()
-    if scale == "log" or (scale == "auto" and max_tokens / min_tokens >= 100):
+    # a log scale can't show 0, so it starts at the lowest usage above 0
+    min_nonzero = df.loc[df[limit] > 0, limit].min()
+    if max_tokens > 0 and (
+        scale == "log" or (scale == "auto" and max_tokens / min_nonzero >= 100)
+    ):
         # geomspace keeps both ends exact. 10 ** log10(max_tokens) is often a little
         # below max_tokens, so the most expensive sample would be over every limit.
-        limits = np.geomspace(min_tokens, max_tokens, steps)
+        limits = np.geomspace(min_nonzero, max_tokens, steps)
     else:
         limits = np.linspace(min_tokens, max_tokens, steps)
 
@@ -258,7 +262,9 @@ def scores_by_limit(
     # Dynamically switch between log and linear scales
     resource_min = data.column_min(limit)
     resource_max = data.column_max(limit)
-    use_log = scale == "log" or (scale == "auto" and resource_max / resource_min >= 100)
+    use_log = scale == "log" or (
+        scale == "auto" and resource_min > 0 and resource_max / resource_min >= 100
+    )
 
     # Lines for the the model performance
     components = [
