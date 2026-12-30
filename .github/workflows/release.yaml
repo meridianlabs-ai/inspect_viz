@@ -14,7 +14,7 @@ jobs:
     with:
       # @-mentioned in the Slack ping, which links to this run, whose publish
       # job waits on the pypi environment.
-      approvers: "dragonstyle jjallaire epatey"
+      approvers: "dragonstyle epatey"
     # Only the secrets the reusable workflow uses, not `secrets: inherit`, so
     # the other repository and organization secrets stay out of it.
     secrets:

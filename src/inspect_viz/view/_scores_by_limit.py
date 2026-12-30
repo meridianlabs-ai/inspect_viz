@@ -89,7 +89,9 @@ def scores_by_limit_df(
     max_tokens = df[limit].max()
     min_tokens = df[limit].min()
     if scale == "log" or (scale == "auto" and max_tokens / min_tokens >= 100):
-        limits = np.logspace(np.log10(min_tokens), np.log10(max_tokens), steps)
+        # geomspace keeps both ends exact. 10 ** log10(max_tokens) is often a little
+        # below max_tokens, so the most expensive sample would be over every limit.
+        limits = np.geomspace(min_tokens, max_tokens, steps)
     else:
         limits = np.linspace(min_tokens, max_tokens, steps)
 
