@@ -1466,6 +1466,34 @@ var INPUTS = {
   table: (options) => input(Table, options)
 };
 
+// js/plot/cell-toggle.ts
+function cellToggleOverrides(api) {
+  return Object.fromEntries(
+    ["toggle", "toggleX", "toggleY", "toggleZ", "toggleColor"].map((name) => {
+      const toggle = api[name];
+      const factory = (options) => {
+        const addToggle = toggle(options);
+        return (plot) => {
+          const mark = plot.marks.at(-1);
+          addToggle(plot);
+          if (!mark || !["cell", "cellX", "cellY"].includes(mark.type)) {
+            return;
+          }
+          const interactor = plot.interactors[plot.interactors.length - 1];
+          const init = interactor.init.bind(interactor);
+          interactor.init = (svg) => {
+            init({
+              querySelectorAll: svg.querySelectorAll.bind(svg),
+              addEventListener: (type, listener) => svg.addEventListener(type, listener, type === "pointerdown")
+            });
+          };
+        };
+      };
+      return [name, factory];
+    })
+  );
+}
+
 // js/context/duckdb.ts
 import {
   getJsDelivrBundles,
@@ -1739,7 +1767,7 @@ var VizContext = class extends InstantiateContext {
   constructor(conn_, plotDefaults) {
     super({ plotDefaults });
     this.conn_ = conn_;
-    this.api = { ...this.api, ...INPUTS };
+    this.api = { ...this.api, ...INPUTS, ...cellToggleOverrides(this.api) };
     this.coordinator.databaseConnector(wasmConnector({ connection: this.conn_ }));
   }
   tables_ = /* @__PURE__ */ new Set();

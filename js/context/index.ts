@@ -5,6 +5,7 @@ import { wasmConnector } from 'https://cdn.jsdelivr.net/npm/@uwdata/mosaic-core@
 import { InstantiateContext } from 'https://cdn.jsdelivr.net/npm/@uwdata/mosaic-spec@0.16.2/+esm';
 
 import { INPUTS } from '../inputs';
+import { cellToggleOverrides } from '../plot/cell-toggle';
 import { initDuckdb, waitForTable } from './duckdb';
 import { ErrorInfo, initializeErrorHandling } from '../util/errors.js';
 import { sleep } from '../util/async.js';
@@ -18,7 +19,7 @@ class VizContext extends InstantiateContext {
         plotDefaults: any[]
     ) {
         super({ plotDefaults });
-        this.api = { ...this.api, ...INPUTS };
+        this.api = { ...this.api, ...INPUTS, ...cellToggleOverrides(this.api) };
         this.coordinator.databaseConnector(wasmConnector({ connection: this.conn_ }));
     }
 

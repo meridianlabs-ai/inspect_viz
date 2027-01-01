@@ -118,6 +118,8 @@ jobs:
                   versions: locked
                   python-version: ${{ matrix.python-version }}
                   extras: dev
+            - name: Install Chromium for headless tests
+              run: uv run --no-sync playwright install --with-deps chromium
             - name: Run tests
               run: uv run --no-sync pytest
             - name: Minimize uv cache
