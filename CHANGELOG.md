@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.5](https://github.com/meridianlabs-ai/inspect_viz/compare/0.4.4...0.4.5) (2027-01-01)
+
+
+### Security
+
+* publish releases only from the release workflow's checked outputs ([#110](https://github.com/meridianlabs-ai/inspect_viz/issues/110)) ([cde88d8](https://github.com/meridianlabs-ai/inspect_viz/commit/cde88d886c8eea36911e78c819dfcd871d16d086))
+
+
+### Bug Fixes
+
+* handle samples without usage in scores_by_limit_df() ([#131](https://github.com/meridianlabs-ai/inspect_viz/issues/131)) ([3f6f33c](https://github.com/meridianlabs-ai/inspect_viz/commit/3f6f33c7655159cf01f1e6e62b731707e00fcff9))
+
 ## [0.4.4](https://github.com/meridianlabs-ai/inspect_viz/compare/0.4.3...0.4.4) (2026-12-29)
 
 
